@@ -1,5 +1,5 @@
 -- ============================================================
--- THROW FOOD FOR ANIMALS - GOLD & BLACK FLY
+-- THROW FOOD FOR ANIMALS - GOLD & BLACK FLY (FIXED)
 -- Delta Executor Compatible (Android)
 -- ============================================================
 
@@ -12,7 +12,7 @@ local LocalPlayer = Players.LocalPlayer
 local Config = {
     Enabled = false,
     Speed = 50,
-    DefaultSpeed = 50
+    Vertical = 0 -- -1 = down, 1 = up, 0 = neutral
 }
 
 -- ============================================================
@@ -25,8 +25,8 @@ ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
 
 local MainFrame = Instance.new("Frame")
 MainFrame.Name = "MainFrame"
-MainFrame.Size = UDim2.new(0, 260, 0, 200)
-MainFrame.Position = UDim2.new(0.5, -130, 0.5, -100)
+MainFrame.Size = UDim2.new(0, 260, 0, 260)
+MainFrame.Position = UDim2.new(0.5, -130, 0.5, -130)
 MainFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
 MainFrame.BorderSizePixel = 2
 MainFrame.BorderColor3 = Color3.fromRGB(255, 215, 0)
@@ -47,7 +47,7 @@ Title.Parent = MainFrame
 
 local ToggleButton = Instance.new("TextButton")
 ToggleButton.Size = UDim2.new(0.8, 0, 0, 50)
-ToggleButton.Position = UDim2.new(0.1, 0, 0.2, 0)
+ToggleButton.Position = UDim2.new(0.1, 0, 0.13, 0)
 ToggleButton.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
 ToggleButton.BorderSizePixel = 2
 ToggleButton.BorderColor3 = Color3.fromRGB(255, 215, 0)
@@ -59,7 +59,7 @@ ToggleButton.Parent = MainFrame
 
 local SpeedLabel = Instance.new("TextLabel")
 SpeedLabel.Size = UDim2.new(1, 0, 0, 20)
-SpeedLabel.Position = UDim2.new(0, 0, 0.5, 0)
+SpeedLabel.Position = UDim2.new(0, 0, 0.4, 0)
 SpeedLabel.BackgroundTransparency = 1
 SpeedLabel.Text = "Fly Speed: 50"
 SpeedLabel.TextColor3 = Color3.fromRGB(255, 215, 0)
@@ -69,7 +69,7 @@ SpeedLabel.Parent = MainFrame
 
 local SpeedSlider = Instance.new("TextButton")
 SpeedSlider.Size = UDim2.new(0.8, 0, 0, 30)
-SpeedSlider.Position = UDim2.new(0.1, 0, 0.65, 0)
+SpeedSlider.Position = UDim2.new(0.1, 0, 0.52, 0)
 SpeedSlider.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
 SpeedSlider.BorderSizePixel = 2
 SpeedSlider.BorderColor3 = Color3.fromRGB(255, 215, 0)
@@ -78,6 +78,31 @@ SpeedSlider.TextColor3 = Color3.fromRGB(255, 215, 0)
 SpeedSlider.Font = Enum.Font.Gotham
 SpeedSlider.TextSize = 14
 SpeedSlider.Parent = MainFrame
+
+-- Vertical control buttons (mobile fix)
+local UpButton = Instance.new("TextButton")
+UpButton.Size = UDim2.new(0.35, 0, 0, 30)
+UpButton.Position = UDim2.new(0.1, 0, 0.68, 0)
+UpButton.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+UpButton.BorderSizePixel = 2
+UpButton.BorderColor3 = Color3.fromRGB(255, 215, 0)
+UpButton.Text = "▲ UP"
+UpButton.TextColor3 = Color3.fromRGB(255, 215, 0)
+UpButton.Font = Enum.Font.GothamBold
+UpButton.TextSize = 14
+UpButton.Parent = MainFrame
+
+local DownButton = Instance.new("TextButton")
+DownButton.Size = UDim2.new(0.35, 0, 0, 30)
+DownButton.Position = UDim2.new(0.55, 0, 0.68, 0)
+DownButton.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+DownButton.BorderSizePixel = 2
+DownButton.BorderColor3 = Color3.fromRGB(255, 215, 0)
+DownButton.Text = "▼ DOWN"
+DownButton.TextColor3 = Color3.fromRGB(255, 215, 0)
+DownButton.Font = Enum.Font.GothamBold
+DownButton.TextSize = 14
+DownButton.Parent = MainFrame
 
 local StatusLabel = Instance.new("TextLabel")
 StatusLabel.Size = UDim2.new(1, 0, 0, 20)
@@ -105,6 +130,7 @@ local function stopFly()
         bodyVelocity:Destroy()
         bodyVelocity = nil
     end
+    Config.Vertical = 0
 end
 
 local function startFly()
@@ -121,44 +147,45 @@ local function startFly()
 
     flyConnection = RunService.RenderStepped:Connect(function()
         if not Config.Enabled then return end
+        if not bodyVelocity or not bodyVelocity.Parent then return end
+
         local camera = workspace.CurrentCamera
-        local moveDir = Vector3.zero
-
-        -- Touch joystick input (mobile)
-        local thumbstick = UserInputService:GetFocusedTextBox()
-        -- Use the Humanoid MoveDirection for mobile/PC joystick
         local humanoid = char:FindFirstChildOfClass("Humanoid")
-        if humanoid then
-            moveDir = humanoid.MoveDirection
-        end
+        local moveDir = humanoid and humanoid.MoveDirection or Vector3.zero
 
-        -- Fly along camera direction
         local camCF = camera.CFrame
         local forward = camCF.LookVector
         local right = camCF.RightVector
         local up = Vector3.new(0, 1, 0)
 
+        -- Horizontal movement from joystick (camera-relative)
         local velocity = Vector3.zero
-        if moveDir.Magnitude > 0 then
+        if moveDir.Magnitude > 0.1 then
             velocity = (forward * moveDir.Z + right * moveDir.X) * Config.Speed
         end
 
-        -- Vertical control: jump/crouch buttons on mobile
-        if UserInputService:IsKeyDown(Enum.KeyCode.Space) then
-            velocity = velocity + up * Config.Speed
-        elseif UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then
-            velocity = velocity - up * Config.Speed
-        end
+        -- Vertical from UP/DOWN buttons or keyboard
+        local vSpeed = Config.Vertical
+        if UserInputService:IsKeyDown(Enum.KeyCode.Space) then vSpeed = 1 end
+        if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then vSpeed = -1 end
+        velocity = velocity + up * (vSpeed * Config.Speed)
 
         bodyVelocity.Velocity = velocity
     end)
 end
 
 -- Apply on spawn / respawn
-LocalPlayer.CharacterAdded:Connect(function()
+LocalPlayer.CharacterAdded:Connect(function(char)
     task.wait(1)
     if Config.Enabled then
         startFly()
+    end
+    -- Auto-stop if character dies
+    local humanoid = char:FindFirstChildOfClass("Humanoid")
+    if humanoid then
+        humanoid.Died:Connect(function()
+            stopFly()
+        end)
     end
 end)
 
@@ -190,4 +217,19 @@ SpeedSlider.MouseButton1Click:Connect(function()
     Config.Speed = speedOptions[speedIndex]
     SpeedSlider.Text = "Set Fly Speed: " .. Config.Speed
     SpeedLabel.Text = "Fly Speed: " .. Config.Speed
+end)
+
+-- Mobile vertical buttons (hold to move up/down)
+UpButton.MouseButton1Down:Connect(function()
+    Config.Vertical = 1
+end)
+UpButton.MouseButton1Up:Connect(function()
+    if Config.Vertical == 1 then Config.Vertical = 0 end
+end)
+
+DownButton.MouseButton1Down:Connect(function()
+    Config.Vertical = -1
+end)
+DownButton.MouseButton1Up:Connect(function()
+    if Config.Vertical == -1 then Config.Vertical = 0 end
 end)
